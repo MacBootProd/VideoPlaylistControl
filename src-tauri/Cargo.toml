@@ -1,6 +1,6 @@
 [package]
 name = "VideoPlaylistControl"
-version = "1.0.0"
+version = "1.0.1"
 description = "Video Playlist Control"
 authors = ["MacBoot Prod"]
 edition = "2021"
@@ -31,3 +31,7 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Control system volume on Windows only
+[target.'cfg(windows)'.dependencies]
+volumecontrol = "0.1"

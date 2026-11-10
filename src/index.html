@@ -10,6 +10,17 @@
     <!-- BLOCK 1: TOP BAR -->
     <div class="top-bar">
         <div class="top-left">
+            <!-- VOLUME SYSTEME PC -->
+            <div class="sys-volume-container">
+                <button class="btn-sysvol" id="sys-volume-btn" data-i18n-title="tooltip_system_volume">🔊</button>
+                <div class="sys-volume-panel" id="sys-volume-panel">
+                    <button class="btn-sysvol" id="sys-mute-btn" data-i18n-title="tooltip_system_volume_mute">🔊</button>
+                    <div class="sys-slider-wrap">
+                        <input type="range" id="sys-volume-slider" min="0" max="100" value="100">
+                    </div>
+                    <input type="number" id="sys-volume-percent" min="0" max="100" value="100">
+                </div>
+            </div>
             <button class="btn-fs" id="regie-fullscreen-btn" data-i18n-title="tooltip_fullscreen">⛶</button>
             <img src="/assets/VPC-logo.png" alt="VPC Logo" id="logo-btn" style="width: 40px; height: 40px; cursor: pointer;" data-i18n-title="tooltip_about">
             <button class="btn-fs" id="log-btn" data-i18n-title="logs_title">📄</button>
@@ -140,7 +151,7 @@
         <div class="popup-window-about">
             <h1 class="popup-title" data-i18n="about_title">About</h1>    
             <div class="popup-content">
-                <h2 class="popup-appname">Video Playlist Control 1.0.0</h2>
+                <h2 class="popup-appname">Video Playlist Control 1.0.1</h2>
                 <p>🄯 MacBoot Prod 2026</p>
                 <p data-i18n="about_copyleft">Video Playlist Control<sup>©</sup> is licensed under copyleft terms.</p>
                 <p><span data-i18n="about_get_source">Get a copy of Video Playlist Control source code on</span> <a href="https://github.com/MacBootProd" target="_blank">Github.com</a></p>
@@ -182,6 +193,14 @@
                 <!-- Interface -->
                 <div class="settings-group">
                     <h3 data-i18n="settings_interface">Interface</h3>
+                    <div class="settings-row">
+                        <label data-i18n="settings_system_volume_button">System volume button</label>
+                        <div class="switch-container">
+                            <span data-i18n="settings_hide">Hide</span>
+                            <label class="switch"><input type="checkbox" id="settings-system-volume" checked><span class="slider"></span></label>
+                            <span data-i18n="settings_show">Show</span>
+                        </div>
+                    </div>
                     <div class="settings-row">
                         <label data-i18n="settings_viewer_button">VIEWER button</label>
                         <div class="switch-container">
@@ -298,6 +317,20 @@
                     <div class="settings-row">
                         <label data-i18n="settings_kb_ud">Up & Down arrows increase/decrease volume</label>
                         <input type="checkbox" id="setting-kb-ud" class="settings-check">
+                    </div>
+                    <div class="settings-row">
+                        <label data-i18n="settings_kb_mute">Hit 'M' to mute/unmute the app volume</label>
+                        <input type="checkbox" id="setting-kb-mute" class="settings-check">
+                    </div>
+
+                    <div class="settings-row">
+                        <label data-i18n="settings_kb_cut_n">Hit 'N' to trigger CUT</label>
+                        <input type="checkbox" id="setting-kb-cut-n" class="settings-check">
+                    </div>
+
+                    <div class="settings-row">
+                        <label data-i18n="settings_kb_cut_c">Hit 'C' to trigger CUT</label>
+                        <input type="checkbox" id="setting-kb-cut-c" class="settings-check">
                     </div>
                 </div>
 

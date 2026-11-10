@@ -4,6 +4,8 @@ window.i18n = {
 // ------------------------------------------------------------------
     "en": {
         "page_title": "Video Playlist Control",
+        "tooltip_system_volume": "System Volume",
+        "tooltip_system_volume_mute": "mute",
         "tooltip_fullscreen": "Full Screen",
         "tooltip_about": "About",
         "logs_title": "Logs",
@@ -45,6 +47,7 @@ window.i18n = {
         "settings_french": "Français",
         "settings_italian": "Italiano",
         "settings_interface": "Interface",
+        "settings_system_volume_button": "System volume button",
         "settings_viewer_button": "VIEWER button",
         "settings_stretch_button": "STRETCH button",
         "settings_logs_button": "LOGS button",
@@ -72,6 +75,9 @@ window.i18n = {
         "settings_kb_space": "Hit spacebar toggle Play/Pause for the PROGRAM video",
         "settings_kb_lr": "Left & Right arrows goes backward or forward <br>10 seconds inside the PROGRAM video",
         "settings_kb_ud": "Up & Down arrows increase/decrease volume",
+        "settings_kb_mute": "Hit 'M' to mute/unmute the app volume",
+        "settings_kb_cut_n": "Hit 'N' to trigger CUT",
+        "settings_kb_cut_c": "Hit 'C' to trigger CUT",
         "cancel_button": "Cancel",
         "apply_button": "Apply",
 
@@ -86,6 +92,7 @@ window.i18n = {
         "opt_default": "Default",
         "opt_start_at": "Start at:",
         "opt_end_at": "End at:",
+        "opt_subs_label": "Subtitles:",
         "opt_volume_label": "Volume: ",
         "page_label": "on page"
     },
@@ -94,6 +101,8 @@ window.i18n = {
 // ------------------------------------------------------------------
     "fr": {
         "page_title": "Video Playlist Control",
+        "tooltip_system_volume": "Volume Système",
+        "tooltip_system_volume_mute": "mute",
         "tooltip_fullscreen": "Plein écran",
         "tooltip_about": "À propos",
         "logs_title": "Logs",
@@ -135,6 +144,7 @@ window.i18n = {
         "settings_french": "Français",
         "settings_italian": "Italien",
         "settings_interface": "Interface",
+        "settings_system_volume_button": "Bouton volume système",
         "settings_viewer_button": "Bouton VIEWER",
         "settings_stretch_button": "Bouton STRETCH",
         "settings_logs_button": "Bouton LOGS",
@@ -162,6 +172,9 @@ window.i18n = {
         "settings_kb_space": "La barre d'espace play/pause la vidéo du PROGRAM",
         "settings_kb_lr": "Les flèches Gauche & Droite reculent/avancent de <br>10 secondes dans la vidéo du PROGRAM",
         "settings_kb_ud": "Les flèches Haut & Bas augmentent/diminuent le volume",
+        "settings_kb_mute": "Touche 'M' pour couper/activer le son de l'app",
+        "settings_kb_cut_n": "Touche 'N' pour déclencher le CUT",
+        "settings_kb_cut_c": "Touche 'C' pour déclencher le CUT",
         "cancel_button": "Annuler",
         "apply_button": "Appliquer",
 
@@ -176,6 +189,7 @@ window.i18n = {
         "opt_default": "Par défaut",
         "opt_start_at": "Début :",
         "opt_end_at": "Fin :",
+        "opt_subs_label": "Sous-titres :",
         "opt_volume_label": "Volume : ",
         "page_label": "Page"
     },
@@ -184,6 +198,8 @@ window.i18n = {
 // ------------------------------------------------------------------
     "it": {
         "page_title": "Video Playlist Control",
+        "tooltip_system_volume": "Volume di sistema",
+        "tooltip_system_volume_mute": "mute",
         "tooltip_fullscreen": "Schermo Intero",
         "tooltip_about": "Informazioni",
         "logs_title": "Log",
@@ -225,6 +241,7 @@ window.i18n = {
         "settings_french": "Francese",
         "settings_italian": "Italiano",
         "settings_interface": "Interfaccia",
+        "settings_system_volume_button": "Pulsante volume di sistema",
         "settings_viewer_button": "Pulsante VIEWER",
         "settings_stretch_button": "Pulsante STRETCH",
         "settings_logs_button": "Pulsante LOG",
@@ -252,6 +269,9 @@ window.i18n = {
         "settings_kb_space": "La barra spaziatrice attiva play/pause nel video del PROGRAM",
         "settings_kb_lr": "Le frecce Sinistra & Destra vanno indietro o avanti di <br>10 secondi all'interno del video del PROGRAM",
         "settings_kb_ud": "Le frecce Su & Giù aumentano/diminuiscono il volume",
+        "settings_kb_mute": "Tasto 'M' per mutare/riattivare il volume dell'app",
+        "settings_kb_cut_n": "Tasto 'N' per avviare il CUT",
+        "settings_kb_cut_c": "Tasto 'C' per avviare il CUT",
         "cancel_button": "Annulla",
         "apply_button": "Applica",
 
@@ -266,6 +286,7 @@ window.i18n = {
         "opt_default": "predefinito",
         "opt_start_at": "Inizia a:",
         "opt_end_at": "Termina a:",
+        "opt_subs_label": "Sottotitoli:",
         "opt_volume_label": "Volume: ",
         "page_label": "su pagina"
     }

@@ -122,7 +122,8 @@ VideoPlaylistControl.app/
     ├── MacOS/
     │   ├── ffprobe
     │   ├── mpv.app
-    │   └── black.png
+    │   ├── black.png    
+    │   └── VideoPlaylistControl
     └── Resources/
 
 ================================================================================

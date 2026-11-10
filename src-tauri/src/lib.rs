@@ -68,6 +68,159 @@ fn write_log(app: tauri::AppHandle, state: tauri::State<Mutex<AppState>>, messag
     let _ = app.emit("new-log", message);
 }
 
+// monitor & control system volume on Mac & Windows
+#[tauri::command]
+fn get_system_volume(app: tauri::AppHandle) -> u8 {
+    #[cfg(target_os = "windows")]
+    {
+        use volumecontrol::AudioDevice;
+        match AudioDevice::from_default() {
+            Ok(device) => {
+                match device.get_vol() {
+                    Ok(vol) => return vol,
+                    Err(e) => {
+                        let _ = app.emit("new-log", format!("[ERROR] get_vol failed: {}", e));
+                    }
+                }
+            },
+            Err(e) => {
+                let _ = app.emit("new-log", format!("[ERROR] from_default failed: {}", e));
+            }
+        }
+        return 0;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = &app;
+        if let Ok(output) = std::process::Command::new("osascript")
+            .args(["-e", "output volume of (get volume settings)"])
+            .output()
+        {
+            if output.status.success() {
+                let vol_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if let Ok(vol) = vol_str.parse::<u8>() {
+                    return vol;
+                }
+            }
+        }
+        return 0;
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = &app;
+        0
+    }
+}
+
+#[tauri::command]
+fn set_system_volume(app: tauri::AppHandle, volume: u8) {
+    #[cfg(target_os = "windows")]
+    {
+        use volumecontrol::AudioDevice;
+        match AudioDevice::from_default() {
+            Ok(device) => {
+                if let Err(e) = device.set_vol(volume) {
+                    let _ = app.emit("new-log", format!("[ERROR] set_vol failed: {}", e));
+                }
+            },
+            Err(e) => {
+                let _ = app.emit("new-log", format!("[ERROR] from_default failed: {}", e));
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = &app;
+        let _ = std::process::Command::new("osascript")
+            .args(["-e", &format!("set volume output volume {}", volume)])
+            .spawn();
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = (app, volume);
+    }
+}
+
+#[tauri::command]
+fn get_system_muted(app: tauri::AppHandle) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use volumecontrol::AudioDevice;
+        match AudioDevice::from_default() {
+            Ok(device) => {
+                match device.is_mute() {
+                    Ok(muted) => return muted,
+                    Err(e) => {
+                        let _ = app.emit("new-log", format!("[ERROR] is_mute failed: {}", e));
+                    }
+                }
+            },
+            Err(e) => {
+                let _ = app.emit("new-log", format!("[ERROR] from_default failed: {}", e));
+            }
+        }
+        return false;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = &app;
+        if let Ok(output) = std::process::Command::new("osascript")
+            .args(["-e", "output muted of (get volume settings)"])
+            .output()
+        {
+            if output.status.success() {
+                let muted_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                return muted_str == "true";
+            }
+        }
+        return false;
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = &app;
+        false
+    }
+}
+
+#[tauri::command]
+fn set_system_muted(app: tauri::AppHandle, muted: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        use volumecontrol::AudioDevice;
+        match AudioDevice::from_default() {
+            Ok(device) => {
+                if let Err(e) = device.set_mute(muted) {
+                    let _ = app.emit("new-log", format!("[ERROR] set_mute failed: {}", e));
+                }
+            },
+            Err(e) => {
+                let _ = app.emit("new-log", format!("[ERROR] from_default failed: {}", e));
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = &app;
+        let state_str = if muted { "true" } else { "false" };
+        let _ = std::process::Command::new("osascript")
+            .args(["-e", &format!("set volume output muted {}", state_str)])
+            .spawn();
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = (app, muted);
+    }
+}
+
+// RUN FUNCTION
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // --- NETTOYAGE CleanUp for macOS at launch ---
@@ -80,6 +233,31 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+            .setup(|app| {
+            #[cfg(target_os = "macos")]
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Some(monitor) = window.current_monitor().ok().flatten() {
+                        let monitor_size = monitor.size();
+                        let scale_factor = monitor.scale_factor();
+                        
+                        // Taille logique de l'écran (en prenant en compte le scale factor)
+                        let avail_w = monitor_size.width as f64 / scale_factor;
+                        let avail_h = monitor_size.height as f64 / scale_factor;
+                        
+                        // On laisse une marge en haut (30px) pour la barre de menus macOS 
+                        // et on positionne la fenêtre tout en haut à gauche
+                        let _ = window.set_size(tauri::LogicalSize::new(avail_w, avail_h - 30.0));
+                        let _ = window.set_position(tauri::LogicalPosition::new(0.0, 30.0));
+                    }
+                }
+            }
+            
+            #[cfg(not(target_os = "macos"))]
+            let _ = app;
+            
+            Ok(())
+        })
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(AppState { mpv_child: None, logs: Vec::new() }))
         .on_window_event(|window, event| {
@@ -121,7 +299,11 @@ pub fn run() {
             save_settings,
             perform_mpv_cut,
             save_playlist,
-            load_playlist
+            load_playlist,
+            get_system_volume,
+            set_system_volume,
+            get_system_muted,
+            set_system_muted
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -628,7 +810,7 @@ fn open_external_link(url: String) {
 }
 
 #[tauri::command]
-fn perform_mpv_cut(app: tauri::AppHandle, program_path: String, start_time: f64, volume: f64, is_muted: bool, loop_a: f64, loop_b: f64, is_looping: bool) {
+fn perform_mpv_cut(app: tauri::AppHandle, program_path: String, start_time: f64, volume: f64, is_muted: bool, loop_a: f64, loop_b: f64, is_looping: bool, show_subs: bool) {
     let mut cmds = Vec::new();
     
     if start_time > 0.0 {
@@ -653,6 +835,7 @@ fn perform_mpv_cut(app: tauri::AppHandle, program_path: String, start_time: f64,
 
     cmds.push(serde_json::json!({"command": ["set_property", "volume", volume]}).to_string());
     cmds.push(serde_json::json!({"command": ["set_property", "mute", is_muted]}).to_string());
+    cmds.push(serde_json::json!({"command": ["set_property", "sub-visibility", show_subs]}).to_string());
     cmds.push(serde_json::json!({"command": ["set_property", "pause", false]}).to_string());
     
     let batch = cmds.join("\n") + "\n";

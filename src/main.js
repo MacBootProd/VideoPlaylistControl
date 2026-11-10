@@ -43,6 +43,7 @@ const { emit, listen } = window.__TAURI__.event;
 
 let appSettings = {
     language: "en",
+    show_system_volume: false,
     viewer: false,
     stretch: false,
     show_logs_button: false,
@@ -59,7 +60,10 @@ let appSettings = {
     image_display_duration: 5,
     keyboard_space: true,
     keyboard_left_right: false,
-    keyboard_up_down: false
+    keyboard_up_down: false,
+    keyboard_mute: false,
+    keyboard_cut_n: false,
+    keyboard_cut_c: false
 };
 
 const previewVideo = document.getElementById('preview-video');
@@ -139,7 +143,122 @@ setInterval(() => {
     document.getElementById('system-time').innerText = new Date().toLocaleTimeString();
 }, 1000);
 
-// --- VOLUME ---
+// --- SYSTEM VOLUME (PC) ---
+const sysVolBtn = document.getElementById('sys-volume-btn');
+const sysVolPanel = document.getElementById('sys-volume-panel');
+const sysVolSlider = document.getElementById('sys-volume-slider');
+const sysVolPercent = document.getElementById('sys-volume-percent');
+const sysMuteBtn = document.getElementById('sys-mute-btn');
+
+let isPcMuted = false;
+let panelVolInterval = null;
+let backgroundMuteInterval = null;
+
+// 1. Monitoring system volume
+async function checkBackgroundMute() {
+    try {
+        isPcMuted = await invoke('get_system_muted');
+        updateSysVolUI();
+    } catch(e) {}
+}
+// Check every seconds system volume for accurate monitoring
+backgroundMuteInterval = setInterval(checkBackgroundMute, 1000);
+
+if (sysVolBtn) {
+    sysVolBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isVisible = sysVolPanel.classList.toggle('visible');
+        if (isVisible) {
+            // Pannel open: monitoring volume & mute state
+            syncSystemVolume();
+            panelVolInterval = setInterval(syncSystemVolume, 300);
+        } else {
+            // Pannel closed: stop monitoring volume
+            stopPanelVolMonitoring();
+        }
+    });
+}
+
+function stopPanelVolMonitoring() {
+    if (panelVolInterval) {
+        clearInterval(panelVolInterval);
+        panelVolInterval = null;
+    }
+}
+
+// Synch displayed value according to monitoring
+async function syncSystemVolume() {
+    try {
+        const vol = await invoke('get_system_volume');
+        const muted = await invoke('get_system_muted');
+        
+        if (document.activeElement !== sysVolSlider && document.activeElement !== sysVolPercent) {
+            sysVolSlider.value = vol;
+            sysVolPercent.value = vol;
+        }
+        
+        isPcMuted = muted;
+        updateSysVolUI();
+    } catch(e) {
+        console.error("Failed to sync system volume", e);
+    }
+}
+
+function updateSysVolUI() {
+    const icon = isPcMuted ? '🔇' : '🔊';
+    const muteIcon = isPcMuted ? '🔇' : '🔊';
+    
+    if (sysVolBtn) sysVolBtn.innerText = icon;
+    if (sysMuteBtn) sysMuteBtn.innerText = muteIcon;
+    
+    // Mute button hover box
+    if (sysMuteBtn) {
+        sysMuteBtn.classList.toggle('btn-blue', !isPcMuted);
+        sysMuteBtn.classList.toggle('btn-gray', isPcMuted);
+    }
+}
+
+// System volume MUTE button
+if (sysMuteBtn) {
+    sysMuteBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await invoke('set_system_muted', { muted: !isPcMuted });
+        syncSystemVolume(); // MAJ immédiate
+    });
+}
+
+// Moving volume slider do not affect mute state
+if (sysVolSlider) {
+    sysVolSlider.addEventListener('input', async (e) => {
+        let val = parseInt(e.target.value);
+        sysVolPercent.value = val;
+        await invoke('set_system_volume', { volume: val });
+    });
+}
+
+// Numeric input
+if (sysVolPercent) {
+    sysVolPercent.addEventListener('input', async (e) => {
+        let val = parseInt(e.target.value);
+        if (isNaN(val)) return;
+        val = Math.max(0, Math.min(100, val));
+        sysVolSlider.value = val;
+        await invoke('set_system_volume', { volume: val });
+    });
+}
+
+// Close system volume panel if click elswhere
+document.addEventListener('click', (e) => {
+    if (sysVolPanel && sysVolPanel.classList.contains('visible')) {
+        if (!sysVolPanel.contains(e.target) && e.target !== sysVolBtn) {
+            sysVolPanel.classList.remove('visible');
+            stopPanelVolMonitoring();
+        }
+    }
+});
+checkBackgroundMute();
+
+// --- APP VOLUME ---
 const volumeSlider = document.getElementById('volume-slider');
 const volumeIcon = document.getElementById('volume-icon');
 const muteBtn = document.getElementById('mute-btn');
@@ -331,7 +450,8 @@ function drawVUMeter(canvasId, levelL, levelR, isPreview) {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    if (isMuted) return;
+    // if MUTE button is muted, mute only PROGRAM VUmeter
+    if (!isPreview && isMuted) return; 
 
     const barW = w / 2 - 1;
     const gap = 2;
@@ -465,6 +585,7 @@ listen('files-picked', async (event) => {
             start_time: "00:00:00",
             stop_time: "00:00:00",
             custom_timing: false,
+            custom_subtitles: false,
             custom_volume: null
         };
 
@@ -582,7 +703,7 @@ function renderPlaylist() {
                     ${item.is_image ? '<span class="vpc-badge">IMG</span>' : ''}
                     ${item.is_audio ? '<span class="vpc-badge">AUDIO</span>' : ''}
                 </div>
-                <button class="opts-btn ${item.custom_timing || item.custom_volume !== null ? 'opts-active' : ''}">☰</button>
+                <button class="opts-btn ${item.custom_timing || item.custom_volume !== null || item.custom_subtitles === true ? 'opts-active' : ''}">☰</button>
                 <button class="remove-btn" ${i === 0 ? 'disabled' : ''}>🗑️</button>
             </div>
             <div class="row-options">
@@ -596,6 +717,17 @@ function renderPlaylist() {
                     <input type="text" class="opt-start" value="${item.start_time || '00:00:00'}">
                     <span>${t('opt_end_at')}</span>
                     <input type="text" class="opt-stop" value="${item.stop_time || '00:00:00'}">
+                </div>
+                <div class="opt-group">
+                    <span><strong>${t('opt_subs_label')}</strong></span>
+                    <div class="switch-container">
+                        <span>${t('settings_hide')}</span>
+                        <label class="switch">
+                            <input type="checkbox" class="opt-subs-toggle" ${item.custom_subtitles ? 'checked' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        <span>${t('settings_show')}</span>
+                    </div>
                 </div>
                 <div class="opt-group">
                     <span><strong>${t('opt_volume_label')}</strong>${t('opt_default')}</span>
@@ -642,8 +774,9 @@ function renderPlaylist() {
         const startInput = row.querySelector('.opt-start');
         const stopInput = row.querySelector('.opt-stop');
         const volInput = row.querySelector('.opt-volume');
-        const volToggle = row.querySelector('.opt-vol-toggle');
         const timingToggle = row.querySelector('.opt-timing-toggle');
+        const subsToggle = row.querySelector('.opt-subs-toggle');
+        const volToggle = row.querySelector('.opt-vol-toggle');
 
         // Toggle TIMING
         if (timingToggle) {
@@ -671,7 +804,7 @@ function renderPlaylist() {
 
         if (applyBtn) {
             applyBtn.addEventListener('click', () => {
-                // Timing
+                // Option Timing
                 if (timingToggle.checked) {
                     playlist[i].custom_timing = true;
                     playlist[i].start_time = startInput.value;
@@ -682,7 +815,12 @@ function renderPlaylist() {
                     playlist[i].stop_time = formatHHMMSS(playlist[i].duration);
                 }
 
-                // Volume
+                // Options Subtitles
+                if (subsToggle) {
+                    playlist[i].custom_subtitles = subsToggle.checked;
+                }
+
+                // Option Volume
                 if (volToggle.checked) {
                     playlist[i].custom_volume = parseInt(volInput.value) || 100;
                 } else {
@@ -693,7 +831,7 @@ function renderPlaylist() {
                 // Update only this row's duration
                 row.querySelector('.duration').innerText = formatHHMMSS(playlist[i].custom_timing ? (timeToSeconds(playlist[i].stop_time) - timeToSeconds(playlist[i].start_time)) : playlist[i].duration);
                 // update color button ☰ to blue
-                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null;
+                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null || playlist[i].custom_subtitles === true;
                 optsBtn.classList.toggle('opts-active', hasOpts);
             });
         }
@@ -701,6 +839,8 @@ function renderPlaylist() {
             cancelBtn.addEventListener('click', () => {
                 timingToggle.checked = playlist[i].custom_timing;
                 volToggle.checked = playlist[i].custom_volume !== null;
+
+                if (subsToggle) subsToggle.checked = playlist[i].custom_subtitles === true;
                 
                 startInput.value = playlist[i].start_time || '00:00:00';
                 stopInput.value = playlist[i].stop_time || formatHHMMSS(playlist[i].duration);
@@ -709,7 +849,7 @@ function renderPlaylist() {
                 rowOptions.classList.remove('visible');
                 
                 // update color button ☰ to white
-                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null;
+                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null || playlist[i].custom_subtitles === true;
                 optsBtn.classList.toggle('opts-active', hasOpts);
             });
         }
@@ -1190,9 +1330,8 @@ async function performCut() {
         programVideo.play();
     }
     
-    // 4. Fro mpv to Rust
+    // 4. From mpv to Rust
      if (mpvLaunched) {
-        // Guive all to Rust
         await invoke('perform_mpv_cut', {
             programPath: programPath,
             startTime: startTimeSec,
@@ -1200,13 +1339,16 @@ async function performCut() {
             isMuted: isMuted,
             loopA: pStart,
             loopB: pStop,
-            isLooping: loopOn
+            isLooping: loopOn,
+            showSubs: previewItem.custom_subtitles === true
         });
         
         // Update UI
         volumeSlider.value = vidVol;
         document.getElementById('volume-percent').value = vidVol;
         updateMuteUI(isMuted);
+        ccActive = previewItem.custom_subtitles === true;
+        updateCCUI(ccActive);
 
         mpvPaused = false;
     }
@@ -1515,6 +1657,8 @@ settingsApplyBtn.addEventListener('click', async () => {
     const langSelect = document.getElementById('setting-language');
     if (langSelect) appSettings.language = langSelect.value;
     applyLanguage(appSettings.language);
+    appSettings.show_logs_button = document.getElementById('setting-logs-btn').checked;
+    appSettings.show_system_volume = document.getElementById('settings-system-volume').checked; // <-- NOUVEAUTÉ
     appSettings.viewer = document.getElementById('setting-viewer').checked;
     appSettings.stretch = document.getElementById('setting-stretch').checked;
     appSettings.show_logs_button = document.getElementById('setting-logs-btn').checked;
@@ -1554,6 +1698,9 @@ settingsApplyBtn.addEventListener('click', async () => {
     appSettings.keyboard_space = document.getElementById('setting-kb-space').checked;
     appSettings.keyboard_left_right = document.getElementById('setting-kb-lr').checked;
     appSettings.keyboard_up_down = document.getElementById('setting-kb-ud').checked;
+    appSettings.keyboard_mute = document.getElementById('setting-kb-mute').checked;
+    appSettings.keyboard_cut_n = document.getElementById('setting-kb-cut-n').checked;
+    appSettings.keyboard_cut_c = document.getElementById('setting-kb-cut-c').checked;
     
     await invoke('save_settings', { content: JSON.stringify(appSettings) });
     applySettingsToUI();
@@ -1582,6 +1729,11 @@ async function loadAppSettings() {
 
 function applySettingsToUI() {
     applyLanguage(appSettings.language || 'en');
+
+    const sysVolContainer = document.querySelector('.sys-volume-container');
+    if (sysVolContainer) {
+        sysVolContainer.style.display = appSettings.show_system_volume ? 'flex' : 'none';
+    }
 
     const viewerBtn = document.getElementById('toggle-viewer-btn');
     if (viewerBtn) {
@@ -1656,46 +1808,63 @@ function applySettingsToUI() {
     }
 }
 
-// --- KEYBOARD SHORTCUTS (Space, Arrows) ---
+// --- KEYBOARD SHORTCUTS (Space, Arrows, M, N, C) ---
 document.addEventListener('keydown', async (e) => {
     const tag = document.activeElement.tagName.toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
-    // 2. Space keyboard shortcut
+    // 1. By default block SPACE & ENTER
+    if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault();
+    }
+
+    // 2. SHORTCUTS -- Space keyboard shortcut
     if (appSettings.keyboard_space && e.code === 'Space') {
-        e.preventDefault(); 
         if (mpvLaunched) {
             await invoke('mpv_command', { command: JSON.stringify({ command: ["cycle", "pause"] }) });
         }
     }
 
-    // 3. Left/right arrows keyboard shortcut
+    // 3. SHORTCUTS -- Left/right arrows keyboard shortcut
     if (appSettings.keyboard_left_right && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        e.preventDefault();
         if (mpvLaunched) {
             const seekVal = e.key === 'ArrowLeft' ? -10 : 10;
             await invoke('mpv_command', { command: JSON.stringify({ command: ["seek", seekVal, "relative+exact"] }) });
         }
     }
 
-    // 4. Up / Down arrows keyboard shortcut (Volume +/- 1)
+    // 4. SHORTCUTS -- Up / Down arrows keyboard shortcut (Volume +/- 1)
     if (appSettings.keyboard_up_down && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        e.preventDefault();
-        
         const volInput = document.getElementById('volume-percent');
         let currentVal = parseInt(volInput.value) || 0;
         let newVal = e.key === 'ArrowUp' ? currentVal + 1 : currentVal - 1;
         let maxAllowed = appSettings.allow_max_200 ? 200 : 100;
         newVal = Math.max(0, Math.min(maxAllowed, newVal));
-
         volInput.value = newVal;
         volInput.dispatchEvent(new Event('input'));
     }
+
+    // 5. SHORTCUTS -- MUTE ('M')
+    if (appSettings.keyboard_mute && (e.key === 'm' || e.key === 'M')) {
+        toggleMute();
+    }
+
+    // 6. SHORTCUTS -- CUT ('N' or 'C')
+    if (appSettings.keyboard_cut_n && (e.key === 'n' || e.key === 'N')) {
+        triggerCut();
+    }
+    if (appSettings.keyboard_cut_c && (e.key === 'c' || e.key === 'C')) {
+        triggerCut();
+    }
 });
+
 
 function syncSettingsPopup() {
     const langSelect = document.getElementById('setting-language');
     if (langSelect) langSelect.value = appSettings.language;
+
+    const sysVolToggle = document.getElementById('settings-system-volume');
+    if (sysVolToggle) sysVolToggle.checked = appSettings.show_system_volume;
     
     const viewerToggle = document.getElementById('setting-viewer');
     if (viewerToggle) viewerToggle.checked = appSettings.viewer;
@@ -1753,6 +1922,15 @@ function syncSettingsPopup() {
 
     const kbUd = document.getElementById('setting-kb-ud');
     if (kbUd) kbUd.checked = appSettings.keyboard_up_down;
+
+    const kbMute = document.getElementById('setting-kb-mute');
+    if (kbMute) kbMute.checked = appSettings.keyboard_mute;
+
+    const kbCutN = document.getElementById('setting-kb-cut-n');
+    if (kbCutN) kbCutN.checked = appSettings.keyboard_cut_n;
+
+    const kbCutC = document.getElementById('setting-kb-cut-c');
+    if (kbCutC) kbCutC.checked = appSettings.keyboard_cut_c;
 }
 
 // Viewer screen & mode
