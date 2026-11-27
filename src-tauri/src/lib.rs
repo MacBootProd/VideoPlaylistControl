@@ -25,18 +25,24 @@ struct AppState {
 use std::fs;
 use std::path::PathBuf;
 
-// Settings file path
-fn get_settings_path() -> Option<PathBuf> {
+// Settings file path with profil
+fn get_settings_path(profil: Option<String>) -> Option<PathBuf> {
     dirs::config_dir().map(|config_dir| {
         let vpc_dir = config_dir.join("VideoPlaylistControl");
         let _ = fs::create_dir_all(&vpc_dir);
-        vpc_dir.join("vpc-settings.json")
+        
+        let file_name = match profil {
+            Some(name) if !name.is_empty() && name != "Default" => format!("vpc-settings-{}.json", name),
+            _ => "vpc-settings.json".to_string()
+        };
+        
+        vpc_dir.join(file_name)
     })
 }
 
 #[tauri::command]
-fn load_settings() -> String {
-    if let Some(path) = get_settings_path() {
+fn load_settings(profil: Option<String>) -> String {
+    if let Some(path) = get_settings_path(profil) {
         if path.exists() {
             if let Ok(contents) = fs::read_to_string(path) {
                 return contents;
@@ -47,9 +53,51 @@ fn load_settings() -> String {
 }
 
 #[tauri::command]
-fn save_settings(content: String) {
-    if let Some(path) = get_settings_path() {
+fn save_settings(content: String, profil: Option<String>) {
+    if let Some(path) = get_settings_path(profil) {
         let _ = fs::write(path, content);
+    }
+}
+
+// List all existing profils
+#[tauri::command]
+fn list_profiles() -> Vec<String> {
+    let mut profiles = vec!["Default".to_string()];
+    if let Some(config_dir) = dirs::config_dir() {
+        let vpc_dir = config_dir.join("VideoPlaylistControl");
+        if let Ok(entries) = fs::read_dir(vpc_dir) {
+            for entry in entries.flatten() {
+                if let Some(name) = entry.file_name().to_str() {
+                    if name.starts_with("vpc-settings-") && name.ends_with(".json") {
+                        let prof_name = name.trim_start_matches("vpc-settings-").trim_end_matches(".json");
+                        profiles.push(prof_name.to_string());
+                    }
+                }
+            }
+        }
+    }
+    profiles
+}
+
+// New profil
+#[tauri::command]
+fn create_profile(profil: String) -> bool {
+    if let Some(path) = get_settings_path(Some(profil.clone())) {
+        if !path.exists() {
+            // On crée un fichier vide
+            let _ = fs::write(path, "{}");
+            return true;
+        }
+    }
+    false
+}
+
+// Delete profil
+#[tauri::command]
+fn delete_profile(profil: String) {
+    if profil == "Default" { return; } // On ne supprime pas le profil par défaut
+    if let Some(path) = get_settings_path(Some(profil)) {
+        let _ = fs::remove_file(path);
     }
 }
 
@@ -297,6 +345,9 @@ pub fn run() {
             open_external_link,
             load_settings,
             save_settings,
+            list_profiles,
+            create_profile,
+            delete_profile,
             perform_mpv_cut,
             save_playlist,
             load_playlist,
@@ -359,7 +410,7 @@ fn mpv_command(state: tauri::State<Mutex<AppState>>, command: String) {
 }
 
 #[tauri::command]
-fn toggle_viewer_window(app: tauri::AppHandle, state: tauri::State<Mutex<AppState>>, program_path: String, start_time: f64, is_paused: bool) -> u8 {
+fn toggle_viewer_window(app: tauri::AppHandle, state: tauri::State<Mutex<AppState>>, program_path: String, start_time: f64, is_paused: bool, profil: Option<String>) -> u8 {
     let mut app_state = state.lock().unwrap();
 
     if app_state.mpv_child.is_some() {
@@ -367,7 +418,7 @@ fn toggle_viewer_window(app: tauri::AppHandle, state: tauri::State<Mutex<AppStat
     }
 
     // --- VIEWER SETTINGS VIEWER ---
-    let settings_json = load_settings();
+    let settings_json = load_settings(profil);
     let settings: Value = serde_json::from_str(&settings_json).unwrap_or(Value::Object(serde_json::Map::new()));
 
     let img_duration = settings["image_display_duration"].as_f64().unwrap_or(5.0);

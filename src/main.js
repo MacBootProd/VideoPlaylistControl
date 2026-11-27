@@ -22,7 +22,7 @@ function applyLanguage(lang) {
         }
     });
 
-    // Translate text with HTML (liens, <br>, etc.)
+    // Translate text with HTML (links, <br>, etc.)
     document.querySelectorAll('[data-i18n-html]').forEach(element => {
         const key = element.getAttribute('data-i18n-html');
         if (translations[key]) {
@@ -42,8 +42,11 @@ function applyLanguage(lang) {
 const { emit, listen } = window.__TAURI__.event;
 
 let appSettings = {
+    currentProfil: "Default",
+    profile_color: null,
     language: "en",
     show_system_volume: false,
+    show_profile_badge: false,
     viewer: false,
     stretch: false,
     show_logs_button: false,
@@ -63,8 +66,67 @@ let appSettings = {
     keyboard_up_down: false,
     keyboard_mute: false,
     keyboard_cut_n: false,
-    keyboard_cut_c: false
+    keyboard_cut_c: false,
+    keyboard_stop_s: false
 };
+
+// --- PROFILE BADGE COLORS ---
+const PROFILE_COLORS = [
+    '#e74c3c', // red
+    '#e67e22', // orange
+    '#f1c40f', // yellow
+    '#2ecc71', // green
+    '#1abc9c', // teal
+    '#9b59b6', // purple
+    '#e91e63', // pink
+    '#795548', // brown
+    '#607d8b', // blue-gray
+    '#16a085'  // dark teal
+];
+
+function hashProfileColor(name) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+        hash = ((hash << 5) - hash) + name.charCodeAt(i);
+        hash = hash & hash; // Convert to 32-bit integer
+    }
+    return PROFILE_COLORS[Math.abs(hash) % PROFILE_COLORS.length];
+}
+
+// --- UPDATE PROFILE BADGE ---
+function updateProfileBadge() {
+    const badgeTop = document.getElementById('profile-badge');
+    const badgeSettings = document.getElementById('profile-badge-settings');
+    
+    const name = appSettings.currentProfil || 'Default';
+    let text, bg;
+    
+    if (name === 'Default') {
+        text = 'VPC';
+        bg = 'var(--vpc-blue)';
+    } else {
+        const chars = Array.from(name);
+        text = chars.slice(0, 3).join('').toUpperCase();
+        bg = appSettings.profile_color || hashProfileColor(name);
+    }
+    
+    if (badgeTop) {
+        badgeTop.textContent = text;
+        badgeTop.style.background = bg;
+    }
+    if (badgeSettings) {
+        badgeSettings.textContent = text;
+        badgeSettings.style.background = bg;
+    }
+}
+
+// Clic on badge = open Settings
+const profileBadge = document.getElementById('profile-badge');
+if (profileBadge) {
+    profileBadge.addEventListener('click', () => {
+        settingsOverlay.style.display = 'flex';
+    });
+}
 
 const previewVideo = document.getElementById('preview-video');
 const programVideo = document.getElementById('program-video');
@@ -223,7 +285,7 @@ if (sysMuteBtn) {
     sysMuteBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         await invoke('set_system_muted', { muted: !isPcMuted });
-        syncSystemVolume(); // MAJ immédiate
+        syncSystemVolume();
     });
 }
 
@@ -347,7 +409,7 @@ function toggleMute() {
         if (!isMuted && parseFloat(volumeSlider.value) === 0) {
             volumeSlider.value = 100;
             lastMasterVolume = 100;
-            document.getElementById('volume-percent').value = 100; // <-- MODIFIÉ ICI
+            document.getElementById('volume-percent').value = 100;
             invoke('mpv_command', { command: JSON.stringify({ command: ["set_property", "volume", 100] }) });
         }
     }
@@ -530,6 +592,106 @@ function updatePlayPauseUI(isPaused) {
 }
 updatePlayPauseUI(true);
 
+// --- STOP BUTTON ---
+const stopBtn = document.getElementById('stop-btn');
+let isProgramStopped = false;
+
+function updateStopUI(active) {
+    if (stopBtn) {
+        stopBtn.classList.toggle('btn-blue', active);
+        stopBtn.classList.toggle('btn-gray', !active);
+    }
+}
+updateStopUI(false);
+
+// Spacebar toggle PLAY/PAUSE
+async function togglePlayPause() {
+    if (isProgramStopped) {
+        isProgramStopped = false;
+        updateStopUI(false);
+        
+        const programItem = playlist[0];
+        if (!programItem) return;
+        
+        let startTimeSec = timeToSeconds(programItem.start_time);
+        
+        // Reload video in monitor
+        if (isImageFile(programPath)) {
+            programImage.src = convertFileSrc(programPath);
+            programImage.style.display = 'block';
+            programVideo.style.display = 'none';
+        } else {
+            programVideo.style.display = 'block';
+            programImage.style.display = 'none';
+            programVideo.currentTime = startTimeSec;
+            programVideo.play();
+        }
+        
+        // Reload video in MPV
+        if (mpvLaunched) {
+            await invoke('mpv_command', { command: JSON.stringify({ command: ["loadfile", programPath, "replace"] }) });
+            await new Promise(r => setTimeout(r, 100));
+            if (startTimeSec > 0) {
+                await invoke('mpv_command', { command: JSON.stringify({ command: ["seek", startTimeSec, "absolute"] }) });
+            }
+            await invoke('mpv_command', { command: JSON.stringify({ command: ["set_property", "pause", false] }) });
+        }
+        
+        mpvPaused = false;
+        updatePlayPauseUI(false);
+    } else {
+        // normal Play/Pause
+        if (mpvLaunched) {
+            await invoke('mpv_command', { command: JSON.stringify({ command: ["cycle", "pause"] }) });
+        } else {
+            if (programVideo.paused) {
+                programVideo.play();
+                updatePlayPauseUI(false);
+            } else {
+                programVideo.pause();
+                updatePlayPauseUI(true);
+            }
+        }
+    }
+}
+
+// listener PLAY button
+programPlayBtn.addEventListener('click', togglePlayPause);
+
+// listener STOP button
+if (stopBtn) {
+    stopBtn.addEventListener('click', async () => {
+        isProgramStopped = true;
+        updateStopUI(true);
+        
+        mpvPaused = true;
+        updatePlayPauseUI(true); // Play button show play icon
+        
+        const programItem = playlist[0];
+        if (programItem) {
+            let pStart = timeToSeconds(programItem.start_time);
+            document.getElementById('program-elapsed').innerText = formatHHMMSS(pStart);
+            let pStop = timeToSeconds(programItem.stop_time) || programItem.duration;
+            document.getElementById('program-remaining').innerText = "-" + formatHHMMSS(pStop - pStart);
+            document.getElementById('program-scrub').value = 0;
+        }
+        
+        // Display black in Program monitor
+        programVideo.pause();
+        programVideo.currentTime = 0;
+        programVideo.style.display = 'none';
+        programImage.style.display = 'none';
+        
+        // Display black in MPV
+        if (mpvLaunched) {
+            let blackPath = await invoke('get_black_screen_path');
+            await invoke('mpv_command', { command: JSON.stringify({ command: ["loadfile", blackPath, "replace"] }) });
+            await new Promise(r => setTimeout(r, 50));
+            await invoke('mpv_command', { command: JSON.stringify({ command: ["set_property", "pause", true] }) });
+        }
+    });
+}
+
 // --- FULL SCREEN mpv ---
 let isFullscreen = false;
 
@@ -585,6 +747,7 @@ listen('files-picked', async (event) => {
             start_time: "00:00:00",
             stop_time: "00:00:00",
             custom_timing: false,
+            custom_loop: false,
             custom_subtitles: false,
             custom_volume: null
         };
@@ -703,11 +866,12 @@ function renderPlaylist() {
                     ${item.is_image ? '<span class="vpc-badge">IMG</span>' : ''}
                     ${item.is_audio ? '<span class="vpc-badge">AUDIO</span>' : ''}
                 </div>
-                <button class="opts-btn ${item.custom_timing || item.custom_volume !== null || item.custom_subtitles === true ? 'opts-active' : ''}">☰</button>
+                <button class="opts-btn ${item.custom_timing || item.custom_volume !== null || item.custom_loop === true || item.custom_subtitles === true ? 'opts-active' : ''}">☰</button>
                 <button class="remove-btn" ${i === 0 ? 'disabled' : ''}>🗑️</button>
             </div>
             <div class="row-options">
                 <div class="opt-group">
+                  <div class="opt-innergroup">
                     <span><strong>${t('opt_timing_label')}</strong>${t('opt_default')}</span>
                     <label class="switch">
                         <input type="checkbox" class="opt-timing-toggle" ${item.custom_timing ? 'checked' : ''}>
@@ -717,8 +881,23 @@ function renderPlaylist() {
                     <input type="text" class="opt-start" value="${item.start_time || '00:00:00'}">
                     <span>${t('opt_end_at')}</span>
                     <input type="text" class="opt-stop" value="${item.stop_time || '00:00:00'}">
+                  </div>
                 </div>
                 <div class="opt-group">
+                  <div class="opt-innergroup">
+                    <span><strong>${t('opt_loop_label')}</strong></span>
+                    <div class="switch-container">
+                        <span>${t('settings_off')}</span>
+                        <label class="switch">
+                            <input type="checkbox" class="opt-loop-toggle" ${item.custom_loop ? 'checked' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        <span>${t('settings_on')}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="opt-group">
+                  <div class="opt-innergroup">
                     <span><strong>${t('opt_subs_label')}</strong></span>
                     <div class="switch-container">
                         <span>${t('settings_hide')}</span>
@@ -728,14 +907,17 @@ function renderPlaylist() {
                         </label>
                         <span>${t('settings_show')}</span>
                     </div>
+                  </div>
                 </div>
                 <div class="opt-group">
+                  <div class="opt-innergroup">
                     <span><strong>${t('opt_volume_label')}</strong>${t('opt_default')}</span>
                     <label class="switch">
                         <input type="checkbox" class="opt-vol-toggle" ${item.custom_volume !== null ? 'checked' : ''}>
                         <span class="slider"></span>
                     </label>
                     <input type="number" class="opt-volume" min="0" max="200" value="${item.custom_volume !== null ? item.custom_volume : parseFloat(volumeSlider.value)}">%
+                  </div>
                 </div>
                 <div class="opt-actions">
                     <button class="opt-cancel">${t('cancel_button')}</button>
@@ -775,6 +957,7 @@ function renderPlaylist() {
         const stopInput = row.querySelector('.opt-stop');
         const volInput = row.querySelector('.opt-volume');
         const timingToggle = row.querySelector('.opt-timing-toggle');
+        const loopToggle = row.querySelector('.opt-loop-toggle');
         const subsToggle = row.querySelector('.opt-subs-toggle');
         const volToggle = row.querySelector('.opt-vol-toggle');
 
@@ -815,6 +998,11 @@ function renderPlaylist() {
                     playlist[i].stop_time = formatHHMMSS(playlist[i].duration);
                 }
 
+                // Options Loop
+                if (loopToggle) {
+                    playlist[i].custom_loop = loopToggle.checked;
+                }
+
                 // Options Subtitles
                 if (subsToggle) {
                     playlist[i].custom_subtitles = subsToggle.checked;
@@ -831,7 +1019,7 @@ function renderPlaylist() {
                 // Update only this row's duration
                 row.querySelector('.duration').innerText = formatHHMMSS(playlist[i].custom_timing ? (timeToSeconds(playlist[i].stop_time) - timeToSeconds(playlist[i].start_time)) : playlist[i].duration);
                 // update color button ☰ to blue
-                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null || playlist[i].custom_subtitles === true;
+                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null || playlist[i].custom_loop === true || playlist[i].custom_subtitles === true;
                 optsBtn.classList.toggle('opts-active', hasOpts);
             });
         }
@@ -840,6 +1028,7 @@ function renderPlaylist() {
                 timingToggle.checked = playlist[i].custom_timing;
                 volToggle.checked = playlist[i].custom_volume !== null;
 
+                if (loopToggle) loopToggle.checked = playlist[i].custom_loop;
                 if (subsToggle) subsToggle.checked = playlist[i].custom_subtitles === true;
                 
                 startInput.value = playlist[i].start_time || '00:00:00';
@@ -849,7 +1038,7 @@ function renderPlaylist() {
                 rowOptions.classList.remove('visible');
                 
                 // update color button ☰ to white
-                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null || playlist[i].custom_subtitles === true;
+                const hasOpts = playlist[i].custom_timing || playlist[i].custom_volume !== null || playlist[i].custom_loop === true || playlist[i].custom_subtitles === true;
                 optsBtn.classList.toggle('opts-active', hasOpts);
             });
         }
@@ -1045,6 +1234,10 @@ document.getElementById('save-playlist-btn').addEventListener('click', async () 
                 saveItem.start_time = item.start_time;
                 saveItem.stop_time = item.stop_time;
             }
+
+            if (item.custom_loop) {
+                saveItem.custom_loop = item.custom_loop;
+            }
             
             if (item.custom_volume !== null) {
                 saveItem.custom_volume = item.custom_volume;
@@ -1097,6 +1290,8 @@ listen('playlist-loaded', async (event) => {
                 start_time: item.start_time || "00:00:00",
                 stop_time: item.stop_time || "00:00:00",
                 custom_timing: isCustomTiming,
+                custom_loop: item.custom_loop !== undefined ? item.custom_loop : false,
+                custom_subtitles: item.custom_subtitles !== undefined ? item.custom_subtitles : false,
                 custom_volume: item.custom_volume !== undefined ? item.custom_volume : null
             };
 
@@ -1339,21 +1534,28 @@ async function performCut() {
             isMuted: isMuted,
             loopA: pStart,
             loopB: pStop,
-            isLooping: loopOn,
+            isLooping: previewItem.custom_loop,
             showSubs: previewItem.custom_subtitles === true
         });
         
         // Update UI
+        loopOn = previewItem.custom_loop;
+        updateLoopUI(loopOn);
+
+        ccActive = previewItem.custom_subtitles === true;
+        updateCCUI(ccActive);
+
         volumeSlider.value = vidVol;
         document.getElementById('volume-percent').value = vidVol;
         updateMuteUI(isMuted);
-        ccActive = previewItem.custom_subtitles === true;
-        updateCCUI(ccActive);
 
         mpvPaused = false;
     }
     
     updatePlayPauseUI(false);
+
+    isProgramStopped = false;
+    updateStopUI(false);
 
     // 5. Update UI off Playlist & Preview
     renderPlaylist();
@@ -1397,20 +1599,6 @@ programVideo.addEventListener('ended', () => {
     if (!mpvLaunched && autoOn && !isDelaying && !isCutting) triggerCut();
 });
 
-document.getElementById('program-play-btn').addEventListener('click', async () => {
-    if (mpvLaunched) {
-        await invoke('mpv_command', { command: JSON.stringify({ command: ["cycle", "pause"] }) });
-    } else {
-        if (programVideo.paused) {
-            programVideo.play();
-            updatePlayPauseUI(false);
-        } else {
-            programVideo.pause();
-            updatePlayPauseUI(true);
-        }
-    }
-});
-
 document.getElementById('clear-playlist-btn').addEventListener('click', () => {
     if (playlist.length > 2) {
         playlist = playlist.slice(0, 2);
@@ -1440,7 +1628,8 @@ document.getElementById('toggle-viewer-btn').addEventListener('click', async () 
         const status = await invoke('toggle_viewer_window', { 
             programPath: programPath || "", 
             startTime: currentStartTime, 
-            isPaused: currentIsPaused
+            isPaused: currentIsPaused,
+            profil: appSettings.currentProfil || "Default"
         });
         
         if (status === 2) {
@@ -1658,7 +1847,9 @@ settingsApplyBtn.addEventListener('click', async () => {
     if (langSelect) appSettings.language = langSelect.value;
     applyLanguage(appSettings.language);
     appSettings.show_logs_button = document.getElementById('setting-logs-btn').checked;
-    appSettings.show_system_volume = document.getElementById('settings-system-volume').checked; // <-- NOUVEAUTÉ
+    appSettings.show_system_volume = document.getElementById('settings-system-volume').checked;
+    const profileBadgeCheck = document.getElementById('setting-profile-badge');
+    if (profileBadgeCheck) appSettings.show_profile_badge = profileBadgeCheck.checked;
     appSettings.viewer = document.getElementById('setting-viewer').checked;
     appSettings.stretch = document.getElementById('setting-stretch').checked;
     appSettings.show_logs_button = document.getElementById('setting-logs-btn').checked;
@@ -1701,8 +1892,9 @@ settingsApplyBtn.addEventListener('click', async () => {
     appSettings.keyboard_mute = document.getElementById('setting-kb-mute').checked;
     appSettings.keyboard_cut_n = document.getElementById('setting-kb-cut-n').checked;
     appSettings.keyboard_cut_c = document.getElementById('setting-kb-cut-c').checked;
+    appSettings.keyboard_stop_s = document.getElementById('setting-kb-stop-s').checked;
     
-    await invoke('save_settings', { content: JSON.stringify(appSettings) });
+    await invoke('save_settings', { content: JSON.stringify(appSettings), profil: appSettings.currentProfil });
     applySettingsToUI();
     closeSettings();
 });
@@ -1714,17 +1906,135 @@ settingsApplyBtn.addEventListener('click', async () => {
         }
 });
 
+// --- PROFILS LOGIC ---
+const profilSelectTop = document.getElementById('setting-profil-select');
+const profilSelectSettings = document.getElementById('setting-profil-select-settings');
+const profilNewBtn = document.getElementById('profil-new-btn');
+const profilDeleteBtn = document.getElementById('profil-delete-btn');
+
+// Profiles modale pop up
+const profilModal = document.getElementById('profil-modal');
+const profilModalTitle = document.getElementById('profil-modal-title');
+const profilModalInput = document.getElementById('profil-modal-input');
+const profilModalText = document.getElementById('profil-modal-text');
+const profilModalCancel = document.getElementById('profil-modal-cancel');
+const profilModalConfirm = document.getElementById('profil-modal-confirm');
+
+let profilModalMode = 'new';
+
+const handleProfilChange = async (e) => {
+    appSettings.currentProfil = e.target.value;
+    localStorage.setItem('vpc_current_profil', appSettings.currentProfil);
+    await loadAppSettings();
+};
+
+if (profilSelectTop) profilSelectTop.addEventListener('change', handleProfilChange);
+if (profilSelectSettings) profilSelectSettings.addEventListener('change', handleProfilChange);
+
+async function populateProfiles() {
+    const profiles = await invoke('list_profiles');
+    
+    const fillSelect = (selectEl) => {
+        if (!selectEl) return;
+        selectEl.innerHTML = '';
+        profiles.forEach(prof => {
+            const option = document.createElement('option');
+            option.value = prof;
+            option.innerText = prof;
+            if (prof === appSettings.currentProfil) option.selected = true;
+            selectEl.appendChild(option);
+        });
+    };
+    
+    fillSelect(profilSelectTop);
+    fillSelect(profilSelectSettings);
+}
+
+function showProfilModal(mode) {
+    profilModalMode = mode;
+    profilModalCancel.innerText = t('cancel_button');
+    profilModalConfirm.innerText = t('ok_button');
+    
+    if (mode === 'new') {
+        profilModalTitle.innerText = t('profil_prompt_new');
+        profilModalInput.style.display = 'block';
+        profilModalInput.value = '';
+        profilModalText.style.display = 'none';
+    } else {
+        profilModalTitle.innerText = t('profil_prompt_delete');
+        profilModalText.innerText = appSettings.currentProfil;
+        profilModalText.style.display = 'block';
+        profilModalInput.style.display = 'none';
+    }
+    profilModal.style.display = 'flex';
+}
+
+function hideProfilModal() {
+    profilModal.style.display = 'none';
+}
+
+if (profilNewBtn) {
+    profilNewBtn.addEventListener('click', () => showProfilModal('new'));
+}
+
+if (profilDeleteBtn) {
+    profilDeleteBtn.addEventListener('click', () => {
+        if (appSettings.currentProfil === 'Default') return;
+        showProfilModal('delete');
+    });
+}
+
+if (profilModalCancel) {
+    profilModalCancel.addEventListener('click', hideProfilModal);
+}
+
+if (profilModalConfirm) {
+    profilModalConfirm.addEventListener('click', async () => {
+        if (profilModalMode === 'new') {
+            const name = profilModalInput.value.trim();
+            if (name && name !== '') {
+                let success = await invoke('create_profile', { profil: name });
+                if (success) {
+                    appSettings.currentProfil = name;
+                    localStorage.setItem('vpc_current_profil', appSettings.currentProfil);
+                    await loadAppSettings();
+                    appSettings.profile_color = hashProfileColor(name);
+                    await invoke('save_settings', { 
+                        content: JSON.stringify(appSettings), 
+                        profil: appSettings.currentProfil 
+                    });
+                    updateProfileBadge();
+                }
+            }
+        } else if (profilModalMode === 'delete') {
+            await invoke('delete_profile', { profil: appSettings.currentProfil });
+            appSettings.currentProfil = 'Default';
+            localStorage.setItem('vpc_current_profil', appSettings.currentProfil);
+            await loadAppSettings();
+        }
+        hideProfilModal();
+    });
+}
+
+if (profilModal) {
+    profilModal.addEventListener('click', (e) => {
+        if (e.target === profilModal) hideProfilModal();
+    });
+}
+
 // --- SETTINGS LOGIC ---
 async function loadAppSettings() {
-    const jsonStr = await invoke('load_settings');
+    const jsonStr = await invoke('load_settings', { profil: appSettings.currentProfil });
     try {
         const parsed = JSON.parse(jsonStr);
-        appSettings = { ...appSettings, ...parsed };
+        appSettings = { ...appSettings, ...parsed, currentProfil: appSettings.currentProfil };
     } catch(e) {
         console.error("Failed to parse settings", e);
     }
     applySettingsToUI();
     syncSettingsPopup();
+    await populateProfiles();
+    updateProfileBadge();
 }
 
 function applySettingsToUI() {
@@ -1733,6 +2043,11 @@ function applySettingsToUI() {
     const sysVolContainer = document.querySelector('.sys-volume-container');
     if (sysVolContainer) {
         sysVolContainer.style.display = appSettings.show_system_volume ? 'flex' : 'none';
+    }
+
+    const topProfileBadge = document.querySelector('.top-left .profile-badge-container');
+    if (topProfileBadge) {
+        topProfileBadge.style.display = appSettings.show_profile_badge ? 'flex' : 'none';
     }
 
     const viewerBtn = document.getElementById('toggle-viewer-btn');
@@ -1820,9 +2135,7 @@ document.addEventListener('keydown', async (e) => {
 
     // 2. SHORTCUTS -- Space keyboard shortcut
     if (appSettings.keyboard_space && e.code === 'Space') {
-        if (mpvLaunched) {
-            await invoke('mpv_command', { command: JSON.stringify({ command: ["cycle", "pause"] }) });
-        }
+        await togglePlayPause();
     }
 
     // 3. SHORTCUTS -- Left/right arrows keyboard shortcut
@@ -1856,6 +2169,11 @@ document.addEventListener('keydown', async (e) => {
     if (appSettings.keyboard_cut_c && (e.key === 'c' || e.key === 'C')) {
         triggerCut();
     }
+
+    // 7. SHORTCUTS -- STOP ('S')
+    if (appSettings.keyboard_stop_s && (e.key === 's' || e.key === 'S')) {
+        if (stopBtn) stopBtn.click();
+    }
 });
 
 
@@ -1865,6 +2183,9 @@ function syncSettingsPopup() {
 
     const sysVolToggle = document.getElementById('settings-system-volume');
     if (sysVolToggle) sysVolToggle.checked = appSettings.show_system_volume;
+
+    const profileBadgeToggle = document.getElementById('setting-profile-badge');
+    if (profileBadgeToggle) profileBadgeToggle.checked = appSettings.show_profile_badge;
     
     const viewerToggle = document.getElementById('setting-viewer');
     if (viewerToggle) viewerToggle.checked = appSettings.viewer;
@@ -1931,16 +2252,20 @@ function syncSettingsPopup() {
 
     const kbCutC = document.getElementById('setting-kb-cut-c');
     if (kbCutC) kbCutC.checked = appSettings.keyboard_cut_c;
+
+    const kbStopS = document.getElementById('setting-kb-stop-s');
+    if (kbStopS) kbStopS.checked = appSettings.keyboard_stop_s;
 }
 
-// Viewer screen & mode
 document.getElementById('setting-default-vol-toggle').addEventListener('change', (e) => {
-    // Active ou désactive l'input visuellement selon le toggle
     document.getElementById('setting-default-vol-input').disabled = !e.target.checked;
 });
 
 // Load SETTINGS at launch
 async function initApp() {
+    const savedProfil = localStorage.getItem('vpc_current_profil');
+    if (savedProfil) appSettings.currentProfil = savedProfil;
+
     await loadAppSettings();
         // Wait for Tauri to be ready and check for secondary screen
         setTimeout(async () => {
@@ -1950,11 +2275,11 @@ async function initApp() {
 
 async function autoStartViewer() {
     if (!mpvLaunched) {
-        // On lance le processus MPV (il démarre en mode caché)
         const status = await invoke('toggle_viewer_window', { 
             programPath: programPath || "", 
             startTime: lastMpvTime, 
-            isPaused: mpvPaused 
+            isPaused: mpvPaused,
+            profil: appSettings.currentProfil || "Default"
         });
         
         if (status === 2) {

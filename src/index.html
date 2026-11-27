@@ -25,6 +25,10 @@
             <img src="/assets/VPC-logo.png" alt="VPC Logo" id="logo-btn" style="width: 40px; height: 40px; cursor: pointer;" data-i18n-title="tooltip_about">
             <button class="btn-fs" id="log-btn" data-i18n-title="logs_title">📄</button>
             <button class="btn-settings" id="settings-btn" data-i18n-title="tooltip_settings">⚙</button>
+            <div class="profile-badge-container">
+                <div id="profile-badge" class="profile-badge">VPC</div>
+                <select id="setting-profil-select" class="profile-badge-select" title="Select profile"></select>
+            </div>
             <button class="btn-gray" id="toggle-viewer-btn" data-i18n="viewer_button">VIEWER</button>
         </div>
         
@@ -100,6 +104,7 @@
             <div class="right-controls">
                 <button class="btn-gray" id="program-play-btn">⏸</button>
                 <button class="btn-gray" id="loop-btn">↻</button>
+                <button class="btn-gray" id="stop-btn">⏹</button>
                 <button class="btn-gray" id="mute-btn">🔊</button>
                 <button class="btn-gray" id="cc-btn">CC</button>
             </div>
@@ -151,7 +156,7 @@
         <div class="popup-window-about">
             <h1 class="popup-title" data-i18n="about_title">About</h1>    
             <div class="popup-content">
-                <h2 class="popup-appname">Video Playlist Control 1.0.1</h2>
+                <h2 class="popup-appname">Video Playlist Control 1.1.2</h2>
                 <p>🄯 MacBoot Prod 2026</p>
                 <p data-i18n="about_copyleft">Video Playlist Control<sup>©</sup> is licensed under copyleft terms.</p>
                 <p><span data-i18n="about_get_source">Get a copy of Video Playlist Control source code on</span> <a href="https://github.com/MacBootProd" target="_blank">Github.com</a></p>
@@ -177,7 +182,23 @@
             
             <div class="settings-container">
                 
-                <!-- Langue -->
+                               <!-- Profils -->
+                <div class="settings-group">
+                    <h3 data-i18n="settings_profils">Profiles</h3>
+                    <div class="settings-row">
+                        <label data-i18n="settings_select_profil">Create, delete, select profile</label>
+                            <button class="popup-apply-btn" id="profil-new-btn" style="width: 50px; margin-left: 10px;">+</button>
+                            <button class="popup-close-btn" id="profil-delete-btn" style="width: 50px;">-</button> 
+                        <div class="switch-container">
+                            <div class="profile-badge-container">
+                                <div id="profile-badge-settings" class="profile-badge">VPC</div>
+                                <select id="setting-profil-select-settings" class="profile-badge-select" title="Select profile"></select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Language -->
                 <div class="settings-group">
                     <h3 data-i18n="settings_language">Language</h3>
                     <div class="settings-row">
@@ -198,6 +219,14 @@
                         <div class="switch-container">
                             <span data-i18n="settings_hide">Hide</span>
                             <label class="switch"><input type="checkbox" id="settings-system-volume" checked><span class="slider"></span></label>
+                            <span data-i18n="settings_show">Show</span>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <label data-i18n="settings_profile_badge">Profiles badge & selector</label>
+                        <div class="switch-container">
+                            <span data-i18n="settings_hide">Hide</span>
+                            <label class="switch"><input type="checkbox" id="setting-profile-badge"><span class="slider"></span></label>
                             <span data-i18n="settings_show">Show</span>
                         </div>
                     </div>
@@ -332,6 +361,11 @@
                         <label data-i18n="settings_kb_cut_c">Hit 'C' to trigger CUT</label>
                         <input type="checkbox" id="setting-kb-cut-c" class="settings-check">
                     </div>
+
+                    <div class="settings-row">
+                        <label data-i18n="settings_kb_stop_s">Hit 'S' to trigger STOP</label>
+                        <input type="checkbox" id="setting-kb-stop-s" class="settings-check">
+                    </div>
                 </div>
 
             </div>
@@ -339,6 +373,19 @@
             <div class="popup-actions">
                 <button id="settings-cancel-btn" class="popup-close-btn" data-i18n="cancel_button">Cancel</button>
                 <button id="settings-apply-btn" class="popup-apply-btn" data-i18n="apply_button">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CREATE PROFIL MODAL POP UP -->
+    <div id="profil-modal" class="popup-overlay">
+        <div class="popup-window" style="width: 400px; height: auto; padding: 30px; gap: 15px; background: var(--vpc-panel); border-radius: 8px;">
+            <p id="profil-modal-title" style="font-size: 16px; margin-bottom: 5px;"></p>
+            <input type="text" id="profil-modal-input" class="settings-num-input" style="width: 100%; margin-bottom: 15px; text-align: left; padding: 10px; display: none;">
+            <p id="profil-modal-text" style="margin-bottom: 20px; display: none; font-size: 15px;"></p>
+            <div class="popup-actions" style="margin-top: 0;">
+                <button id="profil-modal-cancel" class="popup-close-btn">Cancel</button>
+                <button id="profil-modal-confirm" class="popup-apply-btn">OK</button>
             </div>
         </div>
     </div>

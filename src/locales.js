@@ -41,6 +41,11 @@ window.i18n = {
 
         // Settings Popup
         "settings_title": "Settings",
+        "settings_profils": "Profiles",
+        "settings_select_profil": "Create, delete, select profile",
+        "profil_prompt_new": "Enter the name of the new profile:",
+        "profil_prompt_delete": "Are you sure you want to delete this profile?",
+        "ok_button": "OK",
         "settings_language": "Language",
         "settings_select_language": "Select language",
         "settings_english": "English",
@@ -48,6 +53,7 @@ window.i18n = {
         "settings_italian": "Italiano",
         "settings_interface": "Interface",
         "settings_system_volume_button": "System volume button",
+        "settings_profile_badge": "Profiles badge & selector",
         "settings_viewer_button": "VIEWER button",
         "settings_stretch_button": "STRETCH button",
         "settings_logs_button": "LOGS button",
@@ -78,6 +84,7 @@ window.i18n = {
         "settings_kb_mute": "Hit 'M' to mute/unmute the app volume",
         "settings_kb_cut_n": "Hit 'N' to trigger CUT",
         "settings_kb_cut_c": "Hit 'C' to trigger CUT",
+        "settings_kb_stop_s": "Hit 'S' to trigger STOP",
         "cancel_button": "Cancel",
         "apply_button": "Apply",
 
@@ -92,6 +99,9 @@ window.i18n = {
         "opt_default": "Default",
         "opt_start_at": "Start at:",
         "opt_end_at": "End at:",
+        "settings_on": "On",
+        "settings_off": "Off",
+        "opt_loop_label": "Loop:",
         "opt_subs_label": "Subtitles:",
         "opt_volume_label": "Volume: ",
         "page_label": "on page"
@@ -138,6 +148,11 @@ window.i18n = {
 
         // Settings Popup
         "settings_title": "Paramètres",
+        "settings_profils": "Profils",
+        "settings_select_profil": "Créer, supprimer, sélectionner un profil",
+        "profil_prompt_new": "Entrez le nom du nouveau profil :",
+        "profil_prompt_delete": "Êtes-vous sûr de vouloir supprimer ce profil ?",
+        "ok_button": "OK",
         "settings_language": "Langue",
         "settings_select_language": "Choisir la langue",
         "settings_english": "English",
@@ -145,6 +160,7 @@ window.i18n = {
         "settings_italian": "Italien",
         "settings_interface": "Interface",
         "settings_system_volume_button": "Bouton volume système",
+        "settings_profile_badge": "Badge & sélecteur de profils",
         "settings_viewer_button": "Bouton VIEWER",
         "settings_stretch_button": "Bouton STRETCH",
         "settings_logs_button": "Bouton LOGS",
@@ -175,6 +191,7 @@ window.i18n = {
         "settings_kb_mute": "Touche 'M' pour couper/activer le son de l'app",
         "settings_kb_cut_n": "Touche 'N' pour déclencher le CUT",
         "settings_kb_cut_c": "Touche 'C' pour déclencher le CUT",
+         "settings_kb_stop_s": "Touche 'S' pour déclencher le STOP",
         "cancel_button": "Annuler",
         "apply_button": "Appliquer",
 
@@ -189,6 +206,9 @@ window.i18n = {
         "opt_default": "Par défaut",
         "opt_start_at": "Début :",
         "opt_end_at": "Fin :",
+        "settings_on": "On",
+        "settings_off": "Off",
+        "opt_loop_label": "Boucle:",
         "opt_subs_label": "Sous-titres :",
         "opt_volume_label": "Volume : ",
         "page_label": "Page"
@@ -235,6 +255,11 @@ window.i18n = {
 
         // Settings Popup
         "settings_title": "Impostazioni",
+        "settings_profils": "Profili",
+        "settings_select_profil": "Creare, eliminare, selezionare un profilo",
+        "profil_prompt_new": "Inserisci il nome del nuovo profilo:",
+        "profil_prompt_delete": "Sei sicuro di voler eliminare questo profilo?",
+        "ok_button": "OK",
         "settings_language": "Lingua",
         "settings_select_language": "Seleziona lingua",
         "settings_english": "English",
@@ -242,6 +267,7 @@ window.i18n = {
         "settings_italian": "Italiano",
         "settings_interface": "Interfaccia",
         "settings_system_volume_button": "Pulsante volume di sistema",
+        "settings_profile_badge": "Badge & selettore profili",
         "settings_viewer_button": "Pulsante VIEWER",
         "settings_stretch_button": "Pulsante STRETCH",
         "settings_logs_button": "Pulsante LOG",
@@ -272,6 +298,7 @@ window.i18n = {
         "settings_kb_mute": "Tasto 'M' per mutare/riattivare il volume dell'app",
         "settings_kb_cut_n": "Tasto 'N' per avviare il CUT",
         "settings_kb_cut_c": "Tasto 'C' per avviare il CUT",
+        "settings_kb_stop_s": "Tasto 'S' per avviare lo STOP",
         "cancel_button": "Annulla",
         "apply_button": "Applica",
 
@@ -286,6 +313,9 @@ window.i18n = {
         "opt_default": "predefinito",
         "opt_start_at": "Inizia a:",
         "opt_end_at": "Termina a:",
+        "settings_on": "On",
+        "settings_off": "Off",
+        "opt_loop_label": "Loop:",
         "opt_subs_label": "Sottotitoli:",
         "opt_volume_label": "Volume: ",
         "page_label": "su pagina"

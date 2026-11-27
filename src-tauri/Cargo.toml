@@ -1,6 +1,6 @@
 [package]
 name = "VideoPlaylistControl"
-version = "1.0.1"
+version = "1.1.2"
 description = "Video Playlist Control"
 authors = ["MacBoot Prod"]
 edition = "2021"
